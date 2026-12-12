@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>鍙扮悆 - chenweb.qd.je</title>
+<title>台球 - chenweb.qd.je</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body {
@@ -40,17 +40,17 @@
 </head>
 <body>
   <div class="hud">
-    <div class="title">馃幈 鍙扮悆</div>
+    <div class="title">🎱 台球</div>
     <div class="right">
-      <div class="stat">杩涚悆 <b id="potted">0</b>/15</div>
-      <div class="stat">鏉嗘暟 <b id="shots">0</b></div>
-      <button id="restart">閲嶅紑</button>
+      <div class="stat">进球 <b id="potted">0</b>/15</div>
+      <div class="stat">杆数 <b id="shots">0</b></div>
+      <button id="restart">重开</button>
     </div>
   </div>
   <div class="stage">
     <canvas id="cv" width="900" height="500"></canvas>
   </div>
-  <div class="tip">鎸変綇鐧界悆鎷栧悜鐩爣鏂瑰悜锛屾澗鎵嬪嚮鐞?路 鍔涘害鐢辨嫋鎷借窛绂诲喅瀹?/div>
+  <div class="tip">按住白球拖向目标方向，松手击球 · 力度由拖拽距离决定</div>
 
 <script>
 (function(){
@@ -60,13 +60,15 @@
   const pottedEl = document.getElementById('potted');
   const shotsEl = document.getElementById('shots');
 
-  const R = 12;                    // 鐞冨崐寰?  const BALL_R = R;
+  const R = 12;                    // 球半径
+  const BALL_R = R;
   const POCKET_R = 25;
   const FRICTION = 0.9885;
   const MIN_SPEED = 0.09;
   const MAX_POWER = 24;
 
-  // 鐞冨彴鍐呰竟鐣?  const L = 34, T = 34, Rt = W - 34, B = H - 34;
+  // 球台内边界
+  const L = 34, T = 34, Rt = W - 34, B = H - 34;
 
   const POCKETS = [
     {x:L+4, y:T+4}, {x:W/2, y:T-2}, {x:Rt-4, y:T+4},
@@ -91,11 +93,12 @@
     pottedEl.textContent = '0';
     shotsEl.textContent = '0';
 
-    // 鐧界悆
+    // 白球
     cueBall = makeBall(W*0.26, H/2, '#f5f5f0', 0);
     balls.push(cueBall);
 
-    // 涓夎褰㈡憜 15 涓僵鐞?    const startX = W*0.66, startY = H/2;
+    // 三角形摆 15 个彩球
+    const startX = W*0.66, startY = H/2;
     const d = R * 2 + 0.5;
     const rowH = d * 0.866;
     let num = 1;
@@ -131,7 +134,7 @@
   }
 
   function updatePhysics(){
-    // 绉诲姩
+    // 移动
     for (const b of balls) {
       if (!b.alive) continue;
       b.x += b.vx;
@@ -140,16 +143,17 @@
       b.vy *= FRICTION;
       if (Math.hypot(b.vx, b.vy) < MIN_SPEED) { b.vx = 0; b.vy = 0; }
 
-      // 澹佺鎾?      if (b.x - R < L) { b.x = L + R; b.vx = Math.abs(b.vx) * 0.92; }
+      // 壁碰撞
+      if (b.x - R < L) { b.x = L + R; b.vx = Math.abs(b.vx) * 0.92; }
       if (b.x + R > Rt) { b.x = Rt - R; b.vx = -Math.abs(b.vx) * 0.92; }
       if (b.y - R < T) { b.y = T + R; b.vy = Math.abs(b.vy) * 0.92; }
       if (b.y + R > B) { b.y = B - R; b.vy = -Math.abs(b.vy) * 0.92; }
 
-      // 鍏ヨ
+      // 入袋
       for (const p of POCKETS) {
         if (Math.hypot(b.x - p.x, b.y - p.y) < POCKET_R) {
           if (b === cueBall) {
-            // 鐧界悆鍏ヨ锛屾斁鍥炲紑鐞冪偣
+            // 白球入袋，放回开球点
             b.x = W*0.26; b.y = H/2; b.vx = 0; b.vy = 0;
           } else {
             b.alive = false;
@@ -163,7 +167,7 @@
       }
     }
 
-    // 鐞冪悆纰版挒
+    // 球球碰撞
     const list = aliveBalls();
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
@@ -172,13 +176,14 @@
         let dist = Math.hypot(dx, dy);
         const minD = R * 2;
         if (dist > 0 && dist < minD) {
-          // 鍒嗙閲嶅彔
+          // 分离重叠
           const nx = dx / dist, ny = dy / dist;
           const overlap = (minD - dist) / 2;
           a.x -= nx * overlap; a.y -= ny * overlap;
           b.x += nx * overlap; b.y += ny * overlap;
 
-          // 浜ゆ崲娉曞悜閫熷害鍒嗛噺锛堢瓑璐ㄩ噺锛?          const va = a.vx * nx + a.vy * ny;
+          // 交换法向速度分量（等质量）
+          const va = a.vx * nx + a.vy * ny;
           const vb = b.vx * nx + b.vy * ny;
           const diff = vb - va;
           if (diff < 0) {
@@ -193,26 +198,26 @@
   }
 
   function drawTable(){
-    // 鏈ㄦ
+    // 木框
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#5a3a24');
     g.addColorStop(1, '#3d2517');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
-    // 鍙伴潰
+    // 台面
     const tg = ctx.createRadialGradient(W/2, H/2, 40, W/2, H/2, W*0.7);
     tg.addColorStop(0, '#2f8f5b');
     tg.addColorStop(1, '#1d6b41');
     ctx.fillStyle = tg;
     ctx.fillRect(L-8, T-8, (Rt-L)+16, (B-T)+16);
 
-    // 鍐呰竟闃村奖
+    // 内边阴影
     ctx.strokeStyle = 'rgba(0,0,0,0.35)';
     ctx.lineWidth = 6;
     ctx.strokeRect(L-6, T-6, (Rt-L)+12, (B-T)+12);
 
-    // 琚嬪彛
+    // 袋口
     for (const p of POCKETS) {
       const pg = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, POCKET_R);
       pg.addColorStop(0, '#000');
@@ -221,7 +226,7 @@
       ctx.beginPath(); ctx.arc(p.x, p.y, POCKET_R, 0, Math.PI*2); ctx.fill();
     }
 
-    // 寮€鐞冪嚎
+    // 开球线
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,0.16)';
     ctx.lineWidth = 1.5;
@@ -248,7 +253,7 @@
     ctx.fillStyle = g;
     ctx.fill();
 
-    // 鏁板瓧
+    // 数字
     if (b.num > 0) {
       ctx.beginPath();
       ctx.arc(b.x, b.y, R*0.52, 0, Math.PI*2);
@@ -263,7 +268,7 @@
       ctx.textBaseline = 'alphabetic';
     }
 
-    // 楂樺厜
+    // 高光
     ctx.beginPath();
     ctx.arc(b.x - R*0.34, b.y - R*0.36, R*0.18, 0, Math.PI*2);
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -283,7 +288,8 @@
   function draw(){
     drawTable();
 
-    // 鐬勫噯绾?    if (dragging && aimPoint && !anyMoving() && cueBall.alive) {
+    // 瞄准线
+    if (dragging && aimPoint && !anyMoving() && cueBall.alive) {
       const dx = aimPoint.x - cueBall.x, dy = aimPoint.y - cueBall.y;
       const len = Math.hypot(dx, dy) || 1;
       const ux = dx/len, uy = dy/len;
@@ -297,7 +303,8 @@
       ctx.stroke();
       ctx.restore();
 
-      // 鍔涘害鏉?      const power = Math.min(len/4, MAX_POWER) / MAX_POWER;
+      // 力度条
+      const power = Math.min(len/4, MAX_POWER) / MAX_POWER;
       const bx = cueBall.x + ux*(R+8), by = cueBall.y + uy*(R+8);
       ctx.save();
       ctx.strokeStyle = `hsl(${(1-power)*110},90%,55%)`;
@@ -309,22 +316,23 @@
       ctx.restore();
     }
 
-    // 鐞?    for (const b of balls) if (b.alive) drawBall(b);
+    // 球
+    for (const b of balls) if (b.alive) drawBall(b);
 
-    // 鑳滃埄/鎻愮ず
+    // 胜利/提示
     if (win) {
       ctx.fillStyle = 'rgba(0,0,0,0.72)';
       ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffd93d';
       ctx.font = 'bold 42px sans-serif';
-      ctx.fillText('娓呭彴鎴愬姛锛?, W/2, H/2 - 16);
+      ctx.fillText('清台成功！', W/2, H/2 - 16);
       ctx.fillStyle = '#c9b8a5';
       ctx.font = '18px sans-serif';
-      ctx.fillText(`鍏辩敤 ${shots} 鏉哷, W/2, H/2 + 28);
+      ctx.fillText(`共用 ${shots} 杆`, W/2, H/2 + 28);
       ctx.fillStyle = '#8a7a6a';
       ctx.font = '15px sans-serif';
-      ctx.fillText('鐐瑰嚮浠绘剰浣嶇疆閲嶆柊寮€濮?, W/2, H/2 + 68);
+      ctx.fillText('点击任意位置重新开始', W/2, H/2 + 68);
       ctx.textAlign = 'start';
     }
   }
@@ -346,7 +354,8 @@
   cv.addEventListener('mousedown', e => {
     const p = toCanvas(e);
     if (win) { reset(); return; }
-    // 浠绘剰浣嶇疆鎸変笅閮借兘寮€濮嬬瀯鍑?    dragging = true;
+    // 任意位置按下都能开始瞄准
+    dragging = true;
     dragStart = { x: cueBall.x, y: cueBall.y };
     aimPoint = p;
   });
