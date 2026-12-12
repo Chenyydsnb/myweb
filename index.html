@@ -1,45 +1,93 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>鎴戠殑缃戠珯 - chenweb.qd.je</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: -apple-system, "Microsoft YaHei", sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      color: #fff;
-    }
-    .card {
-      text-align: center;
-      padding: 60px 80px;
-      background: rgba(255,255,255,0.1);
-      border-radius: 20px;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
-    }
-    h1 { font-size: 3rem; margin-bottom: 20px; }
-    p { font-size: 1.3rem; line-height: 1.8; }
-    .badge {
-      display: inline-block;
-      margin-top: 24px;
-      padding: 8px 20px;
-      background: rgba(255,255,255,0.2);
-      border-radius: 30px;
-      font-size: 1rem;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>灏忔父鎴忎箰鍥?- chenweb.qd.je</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    min-height:100vh;
+    font-family:-apple-system,"Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#1a1a2e 0%,#16213e 50%,#0f3460 100%);
+    color:#fff;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    padding:40px 20px;
+  }
+  .header { text-align:center; margin-bottom:48px; }
+  .header h1 {
+    font-size:2.6rem; font-weight:800;
+    background:linear-gradient(90deg,#00d2ff,#7b2ff7,#ff2e63);
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent;
+    letter-spacing:2px;
+  }
+  .header p { margin-top:12px; color:#8a9bb5; font-size:1rem; }
+  .grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:24px; width:100%; max-width:900px;
+  }
+  .card {
+    position:relative; overflow:hidden;
+    border-radius:20px; padding:36px 28px;
+    background:rgba(255,255,255,0.06);
+    border:1px solid rgba(255,255,255,0.1);
+    text-decoration:none; color:#fff;
+    transition:transform .25s ease, box-shadow .25s ease, border-color .25s;
+    display:block;
+  }
+  .card:hover {
+    transform:translateY(-6px);
+    border-color:rgba(255,255,255,0.28);
+    box-shadow:0 16px 40px rgba(0,0,0,0.45);
+  }
+  .card::before {
+    content:''; position:absolute; inset:0;
+    background:radial-gradient(circle at 50% 0%, var(--glow) 0%, transparent 70%);
+    opacity:0; transition:opacity .3s;
+  }
+  .card:hover::before { opacity:1; }
+  .icon { font-size:3rem; margin-bottom:16px; display:block; }
+  .card h2 { font-size:1.5rem; margin-bottom:8px; }
+  .card p { color:#93a4bd; font-size:.92rem; line-height:1.6; }
+  .tag {
+    display:inline-block; margin-top:16px; padding:4px 12px;
+    border-radius:20px; font-size:.78rem;
+    background:rgba(255,255,255,0.12); color:#c9d6e8;
+  }
+  .footer { margin-top:56px; color:#5c6b82; font-size:.85rem; }
+  .c1 { --glow:rgba(255,46,99,0.25); }
+  .c2 { --glow:rgba(0,210,255,0.25); }
+  .c3 { --glow:rgba(123,47,247,0.28); }
+</style>
 </head>
 <body>
-  <div class="card">
-    <h1>浣犲ソ锛屼笘鐣岋紒</h1>
-    <p>杩欐槸閮ㄧ讲鍦?<strong>chenweb.qd.je</strong> 涓婄殑绗竴涓〉闈?/p>
-    <span class="badge">GitHub Pages 閮ㄧ讲鎴愬姛 鉁?/span>
+  <div class="header">
+    <h1>灏忔父鎴忎箰鍥?/h1>
+    <p>chenweb.qd.je 路 閫変竴涓紑濮嬬帺</p>
   </div>
+  <div class="grid">
+    <a class="card c1" href="./bubble.html">
+      <span class="icon">馃</span>
+      <h2>鎵撴场娉?/h2>
+      <p>鐬勫噯鍙戝皠锛屼笁涓悓鑹叉场娉¤繛鍦ㄤ竴璧峰氨鑳芥秷闄ゃ€傚皬蹇冨埆璁╂场娉″爢鍒板簳閮ㄣ€?/p>
+      <span class="tag">榧犳爣鎿嶄綔</span>
+    </a>
+    <a class="card c2" href="./pool.html">
+      <span class="icon">馃幈</span>
+      <h2>鍙扮悆</h2>
+      <p>鎷栨嫿钃勫姏锛屾澗鎵嬪嚭鍑汇€傛妸褰╃悆鍏ㄩ儴鎵撹繘琚嬮噷锛岃€冮獙浣犵殑鍑嗗害銆?/p>
+      <span class="tag">鎷栨嫿鐬勫噯</span>
+    </a>
+    <a class="card c3" href="./2048.html">
+      <span class="icon">馃敘</span>
+      <h2>2048</h2>
+      <p>婊戝姩鍚堝苟鐩稿悓鏁板瓧锛屼竴璺悎鎴愬埌 2048銆傜粡鍏歌€愮帺锛岄殢鏃舵潵涓€灞€銆?/p>
+      <span class="tag">鏂瑰悜閿?/ 婊戝姩</span>
+    </a>
+  </div>
+  <div class="footer">Made with 鉂わ笍 路 Hosted on GitHub Pages</div>
 </body>
 </html>
