@@ -59,22 +59,22 @@
   <div class="head">
     <h1>2048</h1>
     <div class="scores">
-      <div class="score-box"><div class="label">寰楀垎</div><div class="value" id="score">0</div></div>
-      <div class="score-box"><div class="label">鏈€楂?/div><div class="value" id="best">0</div></div>
+      <div class="score-box"><div class="label">得分</div><div class="value" id="score">0</div></div>
+      <div class="score-box"><div class="label">最高</div><div class="value" id="best">0</div></div>
     </div>
   </div>
   <div class="info">
-    <span>鍚堝苟鐩稿悓鏁板瓧锛屽悜 2048 杩涘彂锛?/span>
-    <button id="newGame">鏂版父鎴?/button>
+    <span>合并相同数字，向 2048 进发！</span>
+    <button id="newGame">新游戏</button>
   </div>
   <div class="board-wrap">
     <div id="board"></div>
     <div class="overlay" id="overlay">
-      <h2 id="overlayText">娓告垙缁撴潫</h2>
-      <button id="overlayBtn">鍐嶆潵涓€灞€</button>
+      <h2 id="overlayText">游戏结束</h2>
+      <button id="overlayBtn">再来一局</button>
     </div>
   </div>
-  <div class="hint">鏂瑰悜閿?/ WASD 绉诲姩 路 鎵嬫満鐩存帴婊戝姩灞忓箷</div>
+  <div class="hint">方向键 / WASD 移动 · 手机直接滑动屏幕</div>
 
 <script>
 (function(){
@@ -106,7 +106,8 @@
   best = parseInt(localStorage.getItem('best2048') || '0', 10);
   bestEl.textContent = best;
 
-  // 鍏堝垱寤?16 涓儗鏅牸瀛?  for (let i = 0; i < SIZE * SIZE; i++) {
+  // 先创建 16 个背景格子
+  for (let i = 0; i < SIZE * SIZE; i++) {
     const c = document.createElement('div');
     c.className = 'cell';
     boardEl.appendChild(c);
@@ -132,7 +133,8 @@
   }
 
   function ensureTileEls() {
-    // 閲嶅缓 DOM 灞?    document.querySelectorAll('.tile').forEach(e => e.remove());
+    // 重建 DOM 层
+    document.querySelectorAll('.tile').forEach(e => e.remove());
     tileEls = {};
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
@@ -188,9 +190,9 @@
     }
   }
 
-  // 鎶婁竴涓柟鍚戝帇缂╁悎骞讹紝杩斿洖鏄惁鍙戠敓绉诲姩
+  // 把一个方向压缩合并，返回是否发生移动
   function slideLine(line){
-    // line: 鏁扮粍锛堥潪闆舵暟瀛楋級
+    // line: 数组（非零数字）
     const arr = line.filter(v => v);
     const out = [];
     let gained = 0;
@@ -263,17 +265,17 @@
     for (let r = 0; r < SIZE; r++)
       for (let c = 0; c < SIZE; c++)
         if (grid[r][c] === 2048) {
-          overlayText.textContent = '馃帀 杈炬垚 2048锛?;
+          overlayText.textContent = '🎉 达成 2048！';
           overlay.classList.add('show');
           return;
         }
     if (!canMove()) {
-      overlayText.textContent = '娓告垙缁撴潫';
+      overlayText.textContent = '游戏结束';
       overlay.classList.add('show');
     }
   }
 
-  // 閿洏
+  // 键盘
   document.addEventListener('keydown', e => {
     const map = {
       ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right',
@@ -283,7 +285,7 @@
     if (dir) { e.preventDefault(); move(dir); }
   });
 
-  // 瑙︽懜婊戝姩
+  // 触摸滑动
   let sx = 0, sy = 0, touching = false;
   const wrap = document.querySelector('.board-wrap');
   wrap.addEventListener('touchstart', e => {
