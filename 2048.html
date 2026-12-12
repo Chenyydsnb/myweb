@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>2048 - chenweb.qd.je</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body {
+    min-height:100vh; background:#faf8ef;
+    font-family:-apple-system,"Microsoft YaHei",sans-serif;
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:20px; color:#776e65;
+    touch-action:none; user-select:none;
+  }
+  .head { width:100%; max-width:460px; display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .head h1 { font-size:2.6rem; font-weight:800; color:#776e65; }
+  .scores { display:flex; gap:10px; }
+  .score-box {
+    background:#bbada0; border-radius:8px; padding:8px 18px;
+    text-align:center; min-width:90px;
+  }
+  .score-box .label { font-size:.72rem; color:#eee4da; letter-spacing:1px; }
+  .score-box .value { font-size:1.35rem; font-weight:700; color:#fff; }
+  .info { width:100%; max-width:460px; display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .info span { font-size:.9rem; color:#8f8578; }
+  button {
+    background:#8f7a66; color:#f9f6f2; border:none; border-radius:8px;
+    padding:10px 22px; font-size:.95rem; font-weight:700; cursor:pointer;
+    transition:background .2s;
+  }
+  button:hover { background:#9f8b77; }
+  .board-wrap { position:relative; }
+  #board {
+    width:min(92vw,460px); height:min(92vw,460px);
+    background:#bbada0; border-radius:12px; padding:12px;
+    display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr);
+    gap:12px; position:relative;
+  }
+  .cell { background:rgba(238,228,218,0.35); border-radius:8px; }
+  .tile {
+    position:absolute; border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:800; transition:transform .1s ease, opacity .1s;
+    will-change:transform;
+  }
+  .overlay {
+    position:absolute; inset:0; border-radius:12px;
+    background:rgba(238,228,218,0.78);
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:18px; z-index:20;
+  }
+  .overlay.show { display:flex; }
+  .overlay h2 { font-size:2rem; color:#776e65; }
+  .hint { margin-top:22px; color:#9a9084; font-size:.85rem; text-align:center; line-height:1.8; }
+</style>
+</head>
+<body>
+  <div class="head">
+    <h1>2048</h1>
+    <div class="scores">
+      <div class="score-box"><div class="label">寰楀垎</div><div class="value" id="score">0</div></div>
+      <div class="score-box"><div class="label">鏈€楂?/div><div class="value" id="best">0</div></div>
+    </div>
+  </div>
+  <div class="info">
+    <span>鍚堝苟鐩稿悓鏁板瓧锛屽悜 2048 杩涘彂锛?/span>
+    <button id="newGame">鏂版父鎴?/button>
+  </div>
+  <div class="board-wrap">
+    <div id="board"></div>
+    <div class="overlay" id="overlay">
+      <h2 id="overlayText">娓告垙缁撴潫</h2>
+      <button id="overlayBtn">鍐嶆潵涓€灞€</button>
+    </div>
+  </div>
+  <div class="hint">鏂瑰悜閿?/ WASD 绉诲姩 路 鎵嬫満鐩存帴婊戝姩灞忓箷</div>
+
+<script>
+(function(){
+  const SIZE = 4;
+  const boardEl = document.getElementById('board');
+  const scoreEl = document.getElementById('score');
+  const bestEl  = document.getElementById('best');
+  const overlay = document.getElementById('overlay');
+  const overlayText = document.getElementById('overlayText');
+  const overlayBtn = document.getElementById('overlayBtn');
+  const newGameBtn = document.getElementById('newGame');
+
+  const COLORS = {
+    2:   ['#eee4da','#776e65'],
+    4:   ['#ede0c8','#776e65'],
+    8:   ['#f2b179','#f9f6f2'],
+    16:  ['#f59563','#f9f6f2'],
+    32:  ['#f67c5f','#f9f6f2'],
+    64:  ['#f65e3b','#f9f6f2'],
+    128: ['#edcf72','#f9f6f2'],
+    256: ['#edcc61','#f9f6f2'],
+    512: ['#edc850','#f9f6f2'],
+    1024:['#edc53f','#f9f6f2'],
+    2048:['#edc22e','#f9f6f2']
+  };
+
+  let grid, score, best, tileEls, moving;
+
+  best = parseInt(localStorage.getItem('best2048') || '0', 10);
+  bestEl.textContent = best;
+
+  // 鍏堝垱寤?16 涓儗鏅牸瀛?  for (let i = 0; i < SIZE * SIZE; i++) {
+    const c = document.createElement('div');
+    c.className = 'cell';
+    boardEl.appendChild(c);
+  }
+
+  function cellPx() {
+    const rect = boardEl.getBoundingClientRect();
+    const pad = 12, gap = 12;
+    const inner = rect.width - pad * 2;
+    const cell = (inner - gap * (SIZE - 1)) / SIZE;
+    return { cell, gap, pad, left0: rect.left + pad, top0: rect.top + pad, boardLeft: rect.left, boardTop: rect.top };
+  }
+
+  function positionTile(el, r, c, pop) {
+    const m = cellPx();
+    const x = m.pad + c * (m.cell + m.gap);
+    const y = m.pad + r * (m.cell + m.gap);
+    el.style.width = m.cell + 'px';
+    el.style.height = m.cell + 'px';
+    el.style.left = '12px';
+    el.style.top = '12px';
+    el.style.transform = `translate(${x - m.pad}px, ${y - m.pad}px)` + (pop ? ' scale(1.08)' : '');
+  }
+
+  function ensureTileEls() {
+    // 閲嶅缓 DOM 灞?    document.querySelectorAll('.tile').forEach(e => e.remove());
+    tileEls = {};
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const v = grid[r][c];
+        if (v) {
+          const el = document.createElement('div');
+          el.className = 'tile';
+          el.textContent = v;
+          const col = COLORS[v] || ['#3c3a32','#f9f6f2'];
+          el.style.background = col[0];
+          el.style.color = col[1];
+          el.style.fontSize = (v >= 1024 ? '1.6rem' : v >= 128 ? '1.9rem' : '2.2rem');
+          el.style.zIndex = 10;
+          positionTile(el, r, c, false);
+          boardEl.appendChild(el);
+          tileEls[r + ',' + c] = el;
+        }
+      }
+    }
+  }
+
+  function init(){
+    grid = Array.from({length:SIZE}, () => Array(SIZE).fill(0));
+    score = 0; moving = false;
+    scoreEl.textContent = 0;
+    overlay.classList.remove('show');
+    addRandom(); addRandom();
+    ensureTileEls();
+  }
+
+  function emptyCells(){
+    const out = [];
+    for (let r = 0; r < SIZE; r++)
+      for (let c = 0; c < SIZE; c++)
+        if (!grid[r][c]) out.push([r,c]);
+    return out;
+  }
+
+  function addRandom(){
+    const cells = emptyCells();
+    if (!cells.length) return;
+    const [r,c] = cells[Math.floor(Math.random()*cells.length)];
+    grid[r][c] = Math.random() < 0.9 ? 2 : 4;
+  }
+
+  function updateScore(add){
+    score += add;
+    scoreEl.textContent = score;
+    if (score > best) {
+      best = score;
+      bestEl.textContent = best;
+      localStorage.setItem('best2048', best);
+    }
+  }
+
+  // 鎶婁竴涓柟鍚戝帇缂╁悎骞讹紝杩斿洖鏄惁鍙戠敓绉诲姩
+  function slideLine(line){
+    // line: 鏁扮粍锛堥潪闆舵暟瀛楋級
+    const arr = line.filter(v => v);
+    const out = [];
+    let gained = 0;
+    for (let i = 0; i < arr.length; i++) {
+      if (i + 1 < arr.length && arr[i] === arr[i+1]) {
+        out.push(arr[i] * 2);
+        gained += arr[i] * 2;
+        i++;
+      } else {
+        out.push(arr[i]);
+      }
+    }
+    while (out.length < SIZE) out.push(0);
+    return { line: out, gained };
+  }
+
+  function move(dir){
+    // dir: 'up'|'down'|'left'|'right'
+    if (moving) return;
+    const before = JSON.stringify(grid);
+    let gainedTotal = 0;
+
+    if (dir === 'left' || dir === 'right') {
+      for (let r = 0; r < SIZE; r++) {
+        let line = grid[r].slice();
+        if (dir === 'right') line.reverse();
+        const res = slideLine(line);
+        let out = res.line;
+        if (dir === 'right') out.reverse();
+        grid[r] = out;
+        gainedTotal += res.gained;
+      }
+    } else {
+      for (let c = 0; c < SIZE; c++) {
+        let line = [];
+        for (let r = 0; r < SIZE; r++) line.push(grid[r][c]);
+        if (dir === 'down') line.reverse();
+        const res = slideLine(line);
+        let out = res.line;
+        if (dir === 'down') out.reverse();
+        for (let r = 0; r < SIZE; r++) grid[r][c] = out[r];
+        gainedTotal += res.gained;
+      }
+    }
+
+    const after = JSON.stringify(grid);
+    if (before !== after) {
+      moving = true;
+      updateScore(gainedTotal);
+      addRandom();
+      ensureTileEls();
+      setTimeout(() => { moving = false; checkOver(); }, 120);
+    } else {
+      checkOver();
+    }
+  }
+
+  function canMove(){
+    if (emptyCells().length) return true;
+    for (let r = 0; r < SIZE; r++)
+      for (let c = 0; c < SIZE; c++) {
+        const v = grid[r][c];
+        if (c + 1 < SIZE && grid[r][c+1] === v) return true;
+        if (r + 1 < SIZE && grid[r+1][c] === v) return true;
+      }
+    return false;
+  }
+
+  function checkOver(){
+    for (let r = 0; r < SIZE; r++)
+      for (let c = 0; c < SIZE; c++)
+        if (grid[r][c] === 2048) {
+          overlayText.textContent = '馃帀 杈炬垚 2048锛?;
+          overlay.classList.add('show');
+          return;
+        }
+    if (!canMove()) {
+      overlayText.textContent = '娓告垙缁撴潫';
+      overlay.classList.add('show');
+    }
+  }
+
+  // 閿洏
+  document.addEventListener('keydown', e => {
+    const map = {
+      ArrowUp:'up', ArrowDown:'down', ArrowLeft:'left', ArrowRight:'right',
+      w:'up', s:'down', a:'left', d:'right', W:'up', S:'down', A:'left', D:'right'
+    };
+    const dir = map[e.key];
+    if (dir) { e.preventDefault(); move(dir); }
+  });
+
+  // 瑙︽懜婊戝姩
+  let sx = 0, sy = 0, touching = false;
+  const wrap = document.querySelector('.board-wrap');
+  wrap.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    sx = t.clientX; sy = t.clientY; touching = true;
+  }, {passive:true});
+  wrap.addEventListener('touchend', e => {
+    if (!touching) return;
+    touching = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
+    else move(dy > 0 ? 'down' : 'up');
+  }, {passive:true});
+
+  newGameBtn.addEventListener('click', init);
+  overlayBtn.addEventListener('click', init);
+  window.addEventListener('resize', () => { if (grid) ensureTileEls(); });
+
+  init();
+})();
+</script>
+</body>
+</html>
