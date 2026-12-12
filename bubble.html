@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>鎵撴场娉?- chenweb.qd.je</title>
+<title>打泡泡 - chenweb.qd.je</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body {
@@ -42,16 +42,16 @@
 </head>
 <body>
   <div class="hud">
-    <div class="title">馃 鎵撴场娉?/div>
+    <div class="title">🫧 打泡泡</div>
     <div class="right">
-      <div class="score">鍒嗘暟 <span id="score">0</span></div>
-      <button id="restart">閲嶅紑</button>
+      <div class="score">分数 <span id="score">0</span></div>
+      <button id="restart">重开</button>
     </div>
   </div>
   <div class="stage">
     <canvas id="cv" width="640" height="620"></canvas>
   </div>
-  <div class="tip">绉诲姩榧犳爣鐬勫噯 路 鐐瑰嚮鍙戝皠 路 涓変釜鍚岃壊鐩歌繛鍗虫秷闄?/div>
+  <div class="tip">移动鼠标瞄准 · 点击发射 · 三个同色相连即消除</div>
 
 <script>
 (function(){
@@ -60,17 +60,22 @@
   const scoreEl = document.getElementById('score');
   const W = cv.width, H = cv.height;
 
-  const R = 18;              // 娉℃场鍗婂緞
-  const COLS = 13;           // 鏈€澶氬垪鏁?  const ROWS = 9;            // 鍒濆琛屾暟
-  const COL_W = R * 2;       // 鍒楀
-  const ROW_H = R * 1.72;    // 琛岄珮
+  const R = 18;              // 泡泡半径
+  const COLS = 13;           // 最多列数
+  const ROWS = 9;            // 初始行数
+  const COL_W = R * 2;       // 列宽
+  const ROW_H = R * 1.72;    // 行高
   const SHOOTER = { x: W/2, y: H - 34 };
   const COLORS = ['#ff2e63','#00d2ff','#ffd93d','#6bcB77','#a06cd5','#ff8c42'];
-  const START_COLORS = 4;          // 寮€灞€棰滆壊鏁?  const DROP_EVERY = 6;            // 姣?N 鍙戯紙鏃犳秷闄わ級鏁存帓涓嬬Щ涓€灞?  const DEADLINE = SHOOTER.y - 62;  // 瓒呰繃杩欐潯绾垮氨杈?
+  const START_COLORS = 4;          // 开局颜色数
+  const DROP_EVERY = 6;            // 每 N 发（无消除）整排下移一层
+  const DEADLINE = SHOOTER.y - 62;  // 超过这条线就输
+
   let grid, flying, nextColor, curColor, score, gameOver, win, aim;
   let particles = [];
-  let floatTexts = [];             // 娑堥櫎椋樺垎鍔ㄧ敾
-  let shotsSinceDrop = 0;          // 璺濈涓婃鏁存帓涓嬬Щ鐨勫彂鏁?
+  let floatTexts = [];             // 消除飘分动画
+  let shotsSinceDrop = 0;          // 距离上次整排下移的发数
+
   function emptyGrid(){
     return Array.from({length:ROWS}, () => Array(COLS).fill(0));
   }
@@ -87,9 +92,11 @@
     shotsSinceDrop = 0;
     aim = { x: W/2, y: H/2 };
     scoreEl.textContent = '0';
-    // 鍒濆濉厖鍓嶅嚑琛岋紙鐢ㄥ紑灞€棰滆壊锛?    for (let r = 0; r < ROWS; r++) {
+    // 初始填充前几行（用开局颜色）
+    for (let r = 0; r < ROWS; r++) {
       for (let c = 0; c < maxCol(r); c++) {
-        // 涓棿鐣欎竴浜涢殢鏈虹┖缂猴紝璁╁紑灞€鏇村ソ鐜?        if (r > 2 && Math.random() < 0.18) continue;
+        // 中间留一些随机空缺，让开局更好玩
+        if (r > 2 && Math.random() < 0.18) continue;
         grid[r][c] = 1 + Math.floor(Math.random()*START_COLORS);
       }
     }
@@ -97,7 +104,7 @@
     curColor = randColor();
   }
 
-  // 褰撳墠鍙敤鐨勯鑹叉暟閲忥細鍒嗘暟瓒婇珮瑙ｉ攣瓒婂
+  // 当前可用的颜色数量：分数越高解锁越多
   function colorCount(){
     if (score >= 600) return COLORS.length;
     if (score >= 200) return 5;
@@ -105,7 +112,8 @@
   }
 
   function randColor(){
-    // 浼樺厛浠庡満涓婂嚭鐜扮殑棰滆壊涓€夛紝閬垮厤鍑虹幇姝诲眬锛涘悓鏃舵寜鍒嗘暟閫愭瑙ｉ攣鏂伴鑹?    const limit = colorCount();
+    // 优先从场上出现的颜色中选，避免出现死局；同时按分数逐步解锁新颜色
+    const limit = colorCount();
     const present = new Set();
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < COLS; c++)
@@ -126,7 +134,7 @@
   function shoot(tx, ty){
     if (flying || gameOver || win) return;
     let dx = tx - SHOOTER.x, dy = ty - SHOOTER.y;
-    if (dy > -8) dy = -8;               // 涓嶅厑璁稿線涓嬫墦
+    if (dy > -8) dy = -8;               // 不允许往下打
     const len = Math.hypot(dx, dy);
     const speed = 11;
     flying = {
@@ -152,7 +160,7 @@
   }
 
   function snap(){
-    // 鎵炬渶杩戠殑绌烘Ы锛堜紭鍏堜笌宸叉湁娉℃场鐩搁偦鐨勶紝閬垮厤鍚搁檮鍒板绔嬬┖浣嶏級
+    // 找最近的空槽（优先与已有泡泡相邻的，避免吸附到孤立空位）
     let best = null, bestD = Infinity;
     let fallback = null, fbD = Infinity;
     for (let r = 0; r < ROWS; r++) {
@@ -161,7 +169,7 @@
         const x = cellX(r,c), y = cellY(r);
         const d = (x-flying.x)**2 + (y-flying.y)**2;
         if (d < fbD) { fbD = d; fallback = {r,c}; }
-        // 鍙€冭檻涓庡凡鏈夋场娉＄浉閭汇€佹垨绗竴琛岀殑绌烘Ы
+        // 只考虑与已有泡泡相邻、或第一行的空槽
         let adjacent = r === 0;
         if (!adjacent) {
           for (const [nr,nc] of neighbors(r,c)) {
@@ -183,7 +191,8 @@
     burning(flying.x, flying.y, flying.color, 6);
     flying = null;
 
-    // 鍚岃壊杩為€?    const target = grid[r][c];
+    // 同色连通
+    const target = grid[r][c];
     const group = [];
     const seen = new Set();
     const stack = [[r,c]];
@@ -207,14 +216,15 @@
       const gained = group.length * 10;
       score += gained;
       scoreEl.textContent = score;
-      // 椋樺垎鍔ㄧ敾锛氬湪娑堥櫎鍖哄煙涓績鏄剧ず +N
+      // 飘分动画：在消除区域中心显示 +N
       let sx = 0, sy = 0;
       for (const [cr,cc] of group) { sx += cellX(cr,cc); sy += cellY(cr); }
       addFloatText(sx/group.length, sy/group.length, '+' + gained);
-      // 鏈夋秷闄ゅ氨娓呯┖涓嬬Щ璁℃暟锛堢粰鐜╁鍠樻伅锛?      shotsSinceDrop = 0;
+      // 有消除就清空下移计数（给玩家喘息）
+      shotsSinceDrop = 0;
       dropFloating();
     } else {
-      // 娌℃湁娑堥櫎锛氱疮璁″彂鏁帮紝杈惧埌闃堝€煎氨鏁存帓涓嬬Щ
+      // 没有消除：累计发数，达到阈值就整排下移
       shotsSinceDrop++;
       if (shotsSinceDrop >= DROP_EVERY) {
         shotsSinceDrop = 0;
@@ -225,7 +235,7 @@
     checkEnd();
   }
 
-  // 鏁存帓娉℃场涓嬬Щ涓€灞傦紝椤堕儴琛ヤ竴琛屾柊娉℃场
+  // 整排泡泡下移一层，顶部补一行新泡泡
   function pushDownRow(){
     for (let r = ROWS - 1; r > 0; r--) {
       for (let c = 0; c < COLS; c++) grid[r][c] = grid[r-1][c] || 0;
@@ -239,7 +249,7 @@
     floatTexts.push({ x, y, text, life: 1 });
   }
 
-  // 娓呴櫎涓庨《閮ㄤ笉杩為€氱殑鎮┖娉℃场
+  // 清除与顶部不连通的悬空泡泡
   function dropFloating(){
     const connected = new Set();
     const stack = [];
@@ -267,7 +277,7 @@
     if (dropped) {
       score += dropped * 20;
       scoreEl.textContent = score;
-      addFloatText(W/2, H*0.45, '鎺夎惤 +' + (dropped*20));
+      addFloatText(W/2, H*0.45, '掉落 +' + (dropped*20));
     }
   }
 
@@ -295,22 +305,24 @@
   }
 
   function update(){
-    // 椋炶
+    // 飞行
     if (flying) {
       flying.x += flying.vx;
       flying.y += flying.vy;
 
-      // 宸﹀彸澧欏弽寮?      if (flying.x - R < 0) { flying.x = R; flying.vx *= -1; }
+      // 左右墙反弹
+      if (flying.x - R < 0) { flying.x = R; flying.vx *= -1; }
       if (flying.x + R > W) { flying.x = W - R; flying.vx *= -1; }
 
-      // 椤堕儴
+      // 顶部
       if (flying.y - R <= 0) {
         flying.y = R;
         placeAndResolve();
         return;
       }
 
-      // 涓庡凡鏈夋场娉＄鎾?      const bs = allBubbles();
+      // 与已有泡泡碰撞
+      const bs = allBubbles();
       for (const b of bs) {
         const d = Math.hypot(flying.x - b.x, flying.y - b.y);
         if (d < R * 2 * 0.92) {
@@ -319,11 +331,11 @@
         }
       }
 
-      // 鎺夊嚭灞忓箷锛堝紓甯告儏鍐碉級
+      // 掉出屏幕（异常情况）
       if (flying.y > H + 50) { flying = null; }
     }
 
-    // 绮掑瓙
+    // 粒子
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.x += p.vx; p.y += p.vy;
@@ -332,7 +344,7 @@
       if (p.life <= 0) particles.splice(i, 1);
     }
 
-    // 椋樺垎鍔ㄧ敾
+    // 飘分动画
     for (let i = floatTexts.length - 1; i >= 0; i--) {
       const f = floatTexts[i];
       f.y -= 0.9;
@@ -351,7 +363,7 @@
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
     ctx.restore();
-    // 楂樺厜
+    // 高光
     ctx.beginPath();
     ctx.arc(x - r*0.32, y - r*0.36, r*0.22, 0, Math.PI*2);
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -374,20 +386,21 @@
   function draw(){
     ctx.clearRect(0, 0, W, H);
 
-    // 姝讳骸绾?    ctx.save();
+    // 死亡线
+    ctx.save();
     ctx.strokeStyle = 'rgba(255,46,99,0.35)';
     ctx.setLineDash([6,8]);
     ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(0, DEADLINE); ctx.lineTo(W, DEADLINE); ctx.stroke();
     ctx.restore();
 
-    // 娉℃场缃戞牸
+    // 泡泡网格
     for (let r = 0; r < ROWS; r++)
       for (let c = 0; c < maxCol(r); c++)
         if (grid[r][c])
           drawBubble(cellX(r,c), cellY(r), COLORS[(grid[r][c]-1)%COLORS.length], R-1, false);
 
-    // 绮掑瓙
+    // 粒子
     for (const p of particles) {
       ctx.globalAlpha = Math.max(0, p.life);
       ctx.fillStyle = p.color;
@@ -395,7 +408,7 @@
     }
     ctx.globalAlpha = 1;
 
-    // 椋樺垎鏂囧瓧
+    // 飘分文字
     ctx.save();
     ctx.textAlign = 'center';
     ctx.font = 'bold 22px sans-serif';
@@ -409,7 +422,8 @@
     ctx.restore();
     ctx.globalAlpha = 1;
 
-    // 鐬勫噯绾?    if (!flying && !gameOver && !win) {
+    // 瞄准线
+    if (!flying && !gameOver && !win) {
       const dx = aim.x - SHOOTER.x, dy = aim.y - SHOOTER.y;
       const len = Math.hypot(dx, dy) || 1;
       const ux = dx/len, uy = dy/len;
@@ -424,10 +438,11 @@
       ctx.restore();
     }
 
-    // 椋炶娉℃场
+    // 飞行泡泡
     if (flying) drawBubble(flying.x, flying.y, COLORS[(flying.color-1)%COLORS.length], R, true);
 
-    // 鍙戝皠鍣?    ctx.save();
+    // 发射器
+    ctx.save();
     ctx.beginPath();
     ctx.arc(SHOOTER.x, SHOOTER.y, 28, 0, Math.PI*2);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
@@ -438,26 +453,28 @@
     ctx.restore();
     if (!flying) drawBubble(SHOOTER.x, SHOOTER.y, COLORS[(curColor-1)%COLORS.length], R, false);
 
-    // 涓嬩竴涓瑙?    ctx.save();
+    // 下一个预览
+    ctx.save();
     ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.font = '13px sans-serif';
-    ctx.fillText('涓嬩竴涓?, 14, H - 58);
+    ctx.fillText('下一个', 14, H - 58);
     ctx.restore();
     drawBubble(56, H - 34, COLORS[(nextColor-1)%COLORS.length], 13, false);
 
-    // 缁撴潫灞?    if (gameOver || win) {
+    // 结束层
+    if (gameOver || win) {
       ctx.fillStyle = 'rgba(5,8,15,0.82)';
       ctx.fillRect(0, 0, W, H);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 40px sans-serif';
-      ctx.fillText(win ? '鍏ㄩ儴娓呯┖锛? : '娓告垙缁撴潫', W/2, H/2 - 20);
+      ctx.fillText(win ? '全部清空！' : '游戏结束', W/2, H/2 - 20);
       ctx.font = '18px sans-serif';
       ctx.fillStyle = '#9db3cc';
-      ctx.fillText('寰楀垎 ' + score, W/2, H/2 + 26);
+      ctx.fillText('得分 ' + score, W/2, H/2 + 26);
       ctx.fillStyle = '#00d2ff';
       ctx.font = '15px sans-serif';
-      ctx.fillText('鐐瑰嚮浠绘剰浣嶇疆閲嶆柊寮€濮?, W/2, H/2 + 68);
+      ctx.fillText('点击任意位置重新开始', W/2, H/2 + 68);
       ctx.textAlign = 'start';
     }
   }
